@@ -1,4 +1,4 @@
-# GestureOS
+# Hand Gesture Magic (GestureOS)
 
 Touchless control lab: live hand-gesture recognition in the browser using MediaPipe.
 
@@ -19,4 +19,4 @@ Camera access needs HTTPS or localhost:
 
     python3 -m http.server 8000
 
-then open http://localhost:8000. Everything runs on-device; no camera footage is uploaded.
+then open http://localhost:8000/hand%20gesture%20magic.html . Everything runs on-device; no camera footage is uploaded.
