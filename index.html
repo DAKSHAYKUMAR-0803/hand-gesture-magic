@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d18">
+<title>GestureOS — Touchless control lab</title>
+<style>
+:root{--bg:#080d18;--panel:#111b2b;--panel2:#162338;--line:#263850;--cyan:#5ce1e6;--green:#82f7b1;--muted:#9bb0c8;--white:#eef7ff;--red:#ff7185}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#19314a 0,#080d18 55%);color:var(--white);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:20px 16px 12px;max-width:1100px;margin:auto}h1{margin:0;font-size:25px;letter-spacing:.04em}h1 span{color:var(--cyan)}.sub{color:var(--muted);font-size:13px;margin-top:5px}
+main{max-width:1100px;margin:auto;padding:8px 16px 36px;display:grid;gap:14px}
+.panel{background:linear-gradient(145deg,#142237ed,#0e1726f2);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 12px 35px #0004}
+.topgrid{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}.camwrap{position:relative;background:#050a11;border-radius:13px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1);pointer-events:none}
+.placeholder{position:absolute;color:var(--muted);text-align:center;padding:20px}.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:30px;background:#1b2d43;color:var(--muted);font-size:12px}.dot{width:7px;height:7px;border-radius:50%;background:#63768d}.dot.live{background:var(--green);box-shadow:0 0 12px var(--green)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.between{justify-content:space-between}.btn,button{border:1px solid #34506b;background:#1a2b42;color:var(--white);border-radius:11px;padding:10px 13px;font-weight:650;cursor:pointer}.btn.primary{background:linear-gradient(100deg,#087d91,#176b80);border-color:#3dc6d0}.btn:disabled{opacity:.45}
+h2{font-size:15px;margin:0 0 12px;letter-spacing:.04em}.muted{color:var(--muted)}.big{font-size:28px;font-weight:750;color:var(--cyan);margin:5px 0}.gesture{font-size:20px;font-weight:750;margin:9px 0}.meter{height:7px;border-radius:10px;background:#25364b;overflow:hidden}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .15s}
+.tabs{display:flex;gap:8px;overflow:auto}.tab{white-space:nowrap}.tab.active{border-color:var(--cyan);background:#15394a;color:#a8fbff}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.tile{min-height:100px;text-align:left;background:#14243a;border:1px solid var(--line);border-radius:13px;padding:13px;color:var(--white)}.tile.active{border-color:var(--cyan);box-shadow:0 0 0 1px #5ce1e655}.tile strong{display:block;margin-bottom:6px}.tile small{color:var(--muted);line-height:1.4}
+.media{display:grid;grid-template-columns:1fr;gap:10px}audio, video.mediaVideo{width:100%;margin-top:8px}input[type=file]{max-width:100%;color:var(--muted)}.log{max-height:135px;overflow:auto;font:12px ui-monospace,monospace;color:#a9c1d8}.log div{padding:4px 0;border-bottom:1px solid #ffffff0c}
+.virtual{height:220px;position:relative;overflow:hidden;background:linear-gradient(135deg,#0a1524,#122943);border:1px solid #2b4561;border-radius:14px}
+.cursor{position:absolute;width:22px;height:22px;border:2px solid var(--green);border-radius:50%;box-shadow:0 0 18px var(--green);transform:translate(-50%,-50%);left:50%;top:50%;pointer-events:none}
+.virtualGrid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:12px}
+.vwin{border:1px solid #31516b;background:#14263bcc;border-radius:10px;padding:10px;display:flex;flex-direction:column;justify-content:space-between}
+.vwin.selected{border-color:var(--green);box-shadow:0 0 0 1px #82f7b155}
+.notice{font-size:12px;line-height:1.5;color:var(--muted)}.warn{color:#ffd28b}
+footer{color:#7188a2;font-size:11px;text-align:center;padding:8px}
+@media(max-width:720px){.topgrid{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}header{padding-top:16px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="row between"><div><h1>GESTURE<span>OS</span></h1><div class="sub">Touchless control lab · on-device hand recognition</div></div><span class="pill"><i class="dot" id="statusDot"></i><span id="status">Camera offline</span></span></div>
+</header>
+<main>
+ <section class="panel">
+  <div class="row between" style="margin-bottom:10px"><h2>01 / LIVE SENSOR</h2><span class="pill" id="fps">WAITING</span></div>
+  <div class="topgrid">
+   <div>
+    <div class="camwrap"><video id="cam" autoplay playsinline muted></video><canvas id="overlay"></canvas><div class="placeholder" id="placeholder">Camera preview will appear here<br><small>Allow camera access to begin</small></div></div>
+    <div class="row" style="margin-top:10px"><button class="btn primary" id="start">Start camera</button><button class="btn" id="stop" disabled>Stop</button><span class="notice">Use the front camera · good lighting · show one hand</span></div>
+   </div>
+   <div>
+    <h2>RECOGNITION</h2><div class="muted">Current gesture</div><div class="gesture" id="gesture">Waiting for hand…</div>
+    <div class="row between"><span class="muted">Confidence</span><strong id="confidence">—</strong></div><div class="meter"><i id="confidenceBar"></i></div>
+    <div class="big" id="actionText">READY</div><div class="notice" id="actionHelp">Start the camera, then try an open palm or fist.</div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+    <div class="muted" style="font-size:12px">ACTIVE CONTROL MODE</div><div class="gesture" id="modeName">Mobile interface</div>
+    <div class="notice">Gesture actions run inside this GestureOS page. A browser cannot control Android system navigation or other apps.</div>
+   </div>
+  </div>
+ </section>
+ <section class="panel">
+  <div class="row between"><h2>02 / CONTROL MODES</h2><span class="notice">Tap a mode or use gestures</span></div>
+  <div class="tabs">
+   <button class="tab active" data-mode="mobile">Mobile interface</button>
+   <button class="tab" data-mode="media">Media player</button>
+   <button class="tab" data-mode="computer">Virtual computer</button>
+  </div>
+  <div id="mobileMode" style="margin-top:14px">
+   <div class="cards">
+    <button class="tile" id="mobileHome"><strong>⌂ Home panel</strong><small>Return to the GestureOS home state</small></button>
+    <button class="tile" id="mobileScroll"><strong>⇵ Scroll demo</strong><small>Move the sample content up or down</small></button>
+    <button class="tile" id="mobileSelect"><strong>◎ Select</strong><small>Activate the highlighted control</small></button>
+   </div>
+   <div class="panel" style="margin-top:10px;background:#0c1726"><div class="muted">SIMULATED MOBILE CONTENT</div><div id="mobileContent" style="height:90px;overflow:auto;line-height:1.8;padding-top:8px">GestureOS touchless home screen · Sensor status: ready<br>Gesture navigation demo · No system permissions required<br>Use Victory to switch modes, open palm to pause.</div></div>
+  </div>
+  <div id="mediaMode" style="display:none;margin-top:14px">
+   <div class="notice">Choose an audio or video file already on your phone. Playback stays in this page; no file is uploaded.</div>
+   <input type="file" id="mediaFile" accept="audio/*,video/*">
+   <div id="mediaLabel" class="muted" style="margin-top:8px">No local media selected</div>
+   <audio id="audioPlayer" controls></audio><video id="videoPlayer" class="mediaVideo" controls playsinline style="display:none;max-height:220px;background:#000"></video>
+   <div class="row" style="margin-top:10px"><button class="btn" id="playBtn">▶ Play</button><button class="btn" id="pauseBtn">Ⅱ Pause</button><button class="btn" id="nextBtn">Skip +10s</button></div>
+   <div class="notice" style="margin-top:8px">Gestures: Closed fist = play · Open palm = pause · Victory = skip forward 10 seconds.</div>
+  </div>
+  <div id="computerMode" style="display:none;margin-top:14px">
+   <div class="notice">A simulated desktop controlled by hand position. Pointing Up enables the cursor; pinch thumb + index finger to click the selected window.</div>
+   <div class="virtual" id="virtualDesk"><div class="virtualGrid">
+    <div class="vwin selected" data-win="0"><strong>▣ Files</strong><small>Local workspace</small></div>
+    <div class="vwin" data-win="1"><strong>◉ Browser</strong><small>Research console</small></div>
+    <div class="vwin" data-win="2"><strong>▤ Notes</strong><small>Quick notes</small></div>
+    <div class="vwin" data-win="3"><strong>⚙ Settings</strong><small>Control center</small></div>
+   </div><div class="cursor" id="cursor"></div></div>
+   <div class="row between" style="margin-top:9px"><span class="muted" id="selectedWindow">Selected: Files</span><span class="pill" id="cursorState">Cursor off</span></div>
+   <div class="notice" id="computerMessage" style="margin-top:7px">Point upward to activate the virtual cursor. Pinch to click.</div>
+  </div>
+ </section>
+ <section class="panel">
+  <div class="row between"><h2>03 / GESTURE MAP</h2><span class="pill">CUSTOM ACTIONS</span></div>
+  <div class="cards">
+   <div class="tile"><strong>✋ Open palm</strong><small>Pause / stop current action</small></div>
+   <div class="tile"><strong>✊ Closed fist</strong><small>Play / resume</small></div>
+   <div class="tile"><strong>👍 Thumbs up</strong><small>Confirm / select</small></div>
+   <div class="tile"><strong>✌ Victory</strong><small>Switch control mode / next media</small></div>
+   <div class="tile"><strong>☝ Pointing up</strong><small>Toggle virtual cursor</small></div>
+   <div class="tile"><strong>🤏 Pinch</strong><small>Virtual desktop click</small></div>
+  </div>
+ </section>
+ <section class="panel">
+  <div class="row between"><h2>04 / EVENT LOG</h2><button class="btn" id="clearLog">Clear</button></div>
+  <div class="log" id="log"><div>GestureOS initialized. Camera has not started.</div></div>
+ </section>
+ <div class="notice warn">Privacy: camera frames are processed in this browser using MediaPipe. The app does not upload or save camera footage. The MediaPipe library, WebAssembly files and model are downloaded from Google's CDN when the app starts. Camera access requires HTTPS or localhost.</div>
+</main>
+<footer>GESTUREOS · Experimental prototype · Not an Android accessibility service</footer>
+<script type="module">
+import { FilesetResolver, GestureRecognizer } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const $ = id => document.getElementById(id);
+const video=$("cam"), canvas=$("overlay"), ctx=canvas.getContext("2d");
+let stream=null, recognizer=null, running=false, lastVideoTime=-1, lastGesture="", stableCount=0, lastActionAt=0, lastFrameAt=0, frames=0, fpsAt=performance.now();
+let mode="mobile", cursorEnabled=false, selectedWin=0, lastPinch=false, pinchCooldown=0, currentMediaURL=null;
+const winNames=["Files","Browser","Notes","Settings"];
+function log(msg){const d=document.createElement("div");d.textContent=new Date().toLocaleTimeString()+" · "+msg;$("log").prepend(d);while($("log").children.length>35)$("log").lastChild.remove();}
+function status(text,live=false){$("status").textContent=text;$("statusDot").classList.toggle("live",live);}
+function setMode(next){mode=next;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));$("mobileMode").style.display=mode==="mobile"?"block":"none";$("mediaMode").style.display=mode==="media"?"block":"none";$("computerMode").style.display=mode==="computer"?"block":"none";$("modeName").textContent=({mobile:"Mobile interface",media:"Media player",computer:"Virtual computer"})[mode];log("Mode changed: "+mode);}
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
+function setAction(name,help){$("actionText").textContent=name;$("actionHelp").textContent=help;}
+function playMedia(){const p=$("videoPlayer").style.display==="block"?$("videoPlayer"):$("audioPlayer");if(p.src){p.play().catch(()=>{});setAction("PLAY","Media playback requested");}else setAction("NO MEDIA","Choose a local audio or video file first.");}
+function pauseMedia(){ $("audioPlayer").pause();$("videoPlayer").pause();setAction("PAUSED","Media paused");}
+function nextMedia(){const p=$("videoPlayer").style.display==="block"?$("videoPlayer"):$("audioPlayer");if(p.src){p.currentTime=Math.min((p.duration||0),p.currentTime+10);setAction("SKIP +10s","Skipped forward");}else setAction("NEXT","No media loaded — choose a local file.");}
+function mobileAction(kind){const el=$("mobileContent");if(kind==="home"){el.scrollTop=0;setAction("HOME","Returned to the top of the mobile demo.");}else if(kind==="scroll"){el.scrollBy({top:65,behavior:"smooth"});setAction("SCROLL","Sample content moved.");}else{setAction("SELECT","Selected the mobile demo control.");}}
+$("mobileHome").onclick=()=>mobileAction("home");$("mobileScroll").onclick=()=>mobileAction("scroll");$("mobileSelect").onclick=()=>mobileAction("select");
+$("playBtn").onclick=playMedia;$("pauseBtn").onclick=pauseMedia;$("nextBtn").onclick=nextMedia;
+$("mediaFile").addEventListener("change",e=>{const f=e.target.files?.[0];if(!f)return;if(currentMediaURL)URL.revokeObjectURL(currentMediaURL);currentMediaURL=URL.createObjectURL(f);$("mediaLabel").textContent=f.name;if(f.type.startsWith("video/")){$("audioPlayer").pause();$("audioPlayer").removeAttribute("src");$("audioPlayer").style.display="none";$("videoPlayer").style.display="block";$("videoPlayer").src=currentMediaURL;}else{$("videoPlayer").pause();$("videoPlayer").removeAttribute("src");$("videoPlayer").style.display="none";$("audioPlayer").style.display="block";$("audioPlayer").src=currentMediaURL;}log("Loaded local media: "+f.name);});
+function selectWindow(i){selectedWin=(i+4)%4;document.querySelectorAll(".vwin").forEach((e,j)=>e.classList.toggle("selected",j===selectedWin));$("selectedWindow").textContent="Selected: "+winNames[selectedWin];}
+function clickWindow(){const msg=["Files window opened (demo).","Browser window opened (demo).","Notes window opened (demo).","Settings window opened (demo)."][selectedWin];$("computerMessage").textContent=msg;setAction("VIRTUAL CLICK",msg);log(msg);}
+function activateGesture(g,score,landmarks){
+ const now=performance.now();
+ $("gesture").textContent=g.replaceAll("_"," ");$("confidence").textContent=(score*100).toFixed(0)+"%";$("confidenceBar").style.width=(score*100)+"%";
+ if(g==="Pointing_Up" && mode==="computer" && now-lastActionAt>1000){cursorEnabled=!cursorEnabled;$("cursorState").textContent=cursorEnabled?"Cursor active":"Cursor off";lastActionAt=now;log("Virtual cursor "+(cursorEnabled?"enabled":"disabled"));}
+ if(g==="Victory" && now-lastActionAt>1100){lastActionAt=now;if(mode==="media")nextMedia();else{setMode(mode==="mobile"?"media":mode==="media"?"computer":"mobile");setAction("MODE SWITCH","Changed control mode using Victory gesture.");} }
+ else if(g==="Open_Palm" && now-lastActionAt>900){lastActionAt=now;pauseMedia();if(mode!=="media")setAction("PAUSE / STOP","Open palm recognized.");log("Open palm → pause");}
+ else if(g==="Closed_Fist" && now-lastActionAt>900){lastActionAt=now;playMedia();if(mode==="mobile")mobileAction("select");log("Closed fist → play / activate");}
+ else if(g==="Thumb_Up" && now-lastActionAt>900){lastActionAt=now;if(mode==="computer")clickWindow();else if(mode==="mobile")mobileAction("select");else playMedia();setAction("CONFIRMED","Thumbs up action executed.");log("Thumbs up → confirm");}
+ if(mode==="computer" && cursorEnabled && landmarks?.length){const lm=landmarks[0];const x=Math.max(0,Math.min(1,lm[8].x)),y=Math.max(0,Math.min(1,lm[8].y));const desk=$("virtualDesk").getBoundingClientRect();const cx=(1-x)*desk.width,cy=y*desk.height;$("cursor").style.left=cx+"px";$("cursor").style.top=cy+"px";const col=Math.min(1,Math.floor(cx/(desk.width/2))),row=Math.min(1,Math.floor(cy/(desk.height/2)));selectWindow(row*2+col);
+ const dx=lm[4].x-lm[8].x,dy=lm[4].y-lm[8].y;const pinch=Math.hypot(dx,dy)<0.055;if(pinch&&!lastPinch&&now-pinchCooldown>900){pinchCooldown=now;clickWindow();}lastPinch=pinch;}
+}
+function drawLandmarks(result){const w=video.videoWidth,h=video.videoHeight;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}ctx.clearRect(0,0,w,h);if(!result.landmarks)return;for(const hand of result.landmarks){ctx.strokeStyle="#5ce1e6";ctx.lineWidth=3;const links=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17],[5,9,13,17]];for(const chain of links){ctx.beginPath();chain.forEach((n,i)=>{const p=hand[n];if(i===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h)});ctx.stroke();}ctx.fillStyle="#82f7b1";for(const p of hand){ctx.beginPath();ctx.arc(p.x*w,p.y*h,4,0,Math.PI*2);ctx.fill();}}}
+async function startCamera(){
+ try{
+  $("start").disabled=true;status("Loading AI model…");
+  const vision=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+  recognizer=await GestureRecognizer.createFromOptions(vision,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task",delegate:"GPU"},runningMode:"VIDEO",numHands:1,minHandDetectionConfidence:.55,minHandPresenceConfidence:.55,minTrackingConfidence:.55});
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"user",width:{ideal:640},height:{ideal:480}}});
+  video.srcObject=stream;await video.play();running=true;$("placeholder").style.display="none";$("stop").disabled=false;status("Camera live",true);log("Camera started; hand recognition ready.");requestAnimationFrame(loop);
+ }catch(err){console.error(err);status("Setup failed");$("start").disabled=false;log("Error: "+(err.message||err));alert("Could not start. Check HTTPS, camera permission and internet connection. Details: "+err.message);}
+}
+function loop(){
+ if(!running)return;
+ if(video.readyState>=2&&video.currentTime!==lastVideoTime){lastVideoTime=video.currentTime;try{const result=recognizer.recognizeForVideo(video,performance.now());drawLandmarks(result);const top=result.gestures?.[0]?.[0];if(top&&top.categoryName!=="None"&&top.score>.62){const g=top.categoryName;if(g===lastGesture)stableCount++;else{lastGesture=g;stableCount=1;}if(stableCount===3)activateGesture(g,top.score,result.landmarks);}else{lastGesture="";stableCount=0;$("gesture").textContent="No gesture";$("confidence").textContent="—";$("confidenceBar").style.width="0%";}}catch(e){console.warn(e);}}
+ frames++;const now=performance.now();if(now-fpsAt>1000){$("fps").textContent=Math.round(frames*1000/(now-fpsAt))+" FPS";frames=0;fpsAt=now;}requestAnimationFrame(loop);
+}
+function stopCamera(){running=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;if(recognizer){recognizer.close();recognizer=null;}video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);$("placeholder").style.display="block";$("start").disabled=false;$("stop").disabled=true;status("Camera offline");$("fps").textContent="STOPPED";log("Camera stopped.");}
+$("start").addEventListener("click",startCamera);$("stop").addEventListener("click",stopCamera);$("clearLog").onclick=()=>$("log").replaceChildren();
+window.addEventListener("pagehide",()=>{if(stream)stream.getTracks().forEach(t=>t.stop());if(currentMediaURL)URL.revokeObjectURL(currentMediaURL);});
+if(!navigator.mediaDevices?.getUserMedia){$("start").disabled=true;status("Camera API unavailable");log("Open this page over HTTPS in a supported browser.");}
+</script>
+</body>
+</html>
